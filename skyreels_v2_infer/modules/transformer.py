@@ -16,7 +16,11 @@ from torch.nn.attention.flex_attention import flex_attention
 from .attention import flash_attention
 
 
-flex_attention = torch.compile(flex_attention, dynamic=False, mode="max-autotune")
+try:
+    flex_attention = torch.compile(flex_attention, dynamic=False, mode="max-autotune")
+except RuntimeError:
+    # torch.compile not supported in Python 3.14+
+    pass
 
 DISABLE_COMPILE = False  # get os env
 
@@ -75,7 +79,6 @@ def rope_apply(x, grid_sizes, freqs):
     return x
 
 
-@torch.compile(dynamic=True, disable=DISABLE_COMPILE)
 def fast_rms_norm(x, weight, eps):
     x = x.float()
     x = x * torch.rsqrt(x.pow(2).mean(dim=-1, keepdim=True) + eps)
@@ -259,8 +262,13 @@ def mul_add_add(x, y, z):
     return x.float() * (1 + y) + z
 
 
-mul_add_compile = torch.compile(mul_add, dynamic=True, disable=DISABLE_COMPILE)
-mul_add_add_compile = torch.compile(mul_add_add, dynamic=True, disable=DISABLE_COMPILE)
+try:
+    mul_add_compile = torch.compile(mul_add, dynamic=True, disable=DISABLE_COMPILE)
+    mul_add_add_compile = torch.compile(mul_add_add, dynamic=True, disable=DISABLE_COMPILE)
+except RuntimeError:
+    # torch.compile not supported in Python 3.14+
+    mul_add_compile = mul_add
+    mul_add_add_compile = mul_add_add
 
 
 class WanAttentionBlock(nn.Module):
